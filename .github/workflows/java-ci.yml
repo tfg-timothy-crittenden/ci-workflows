@@ -1,0 +1,73 @@
+name: Reusable Java CI
+
+on:
+  workflow_call:
+    inputs:
+      sonar-project-key:
+        type: string
+        required: true
+      sonar-coverage-path:
+        type: string
+        required: false
+        default: ""
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Java service
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Generate OpenAPI contract
+        run: mvn -B clean -Dtest=OpenApiDocumentationTest test
+
+      - name: Check OpenAPI compatibility
+        uses: oasdiff/oasdiff-action/breaking@v0
+        with:
+          base: contracts/openapi-baseline.json
+          revision: target/openapi.json
+          fail-on: WARN
+          review: false
+          github-token: ""
+
+      - name: Build and test
+        run: mvn -B verify
+
+      - name: SonarQube Cloud Scan and Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ inputs.sonar-project-key }}
+          SONAR_COVERAGE_PATH: ${{ inputs.sonar-coverage-path }}
+        run: |
+          ARGS=()
+
+          if [[ -n "$SONAR_COVERAGE_PATH" ]]; then
+            ARGS+=("-Dsonar.coverage.jacoco.xmlReportPaths=$SONAR_COVERAGE_PATH")
+          fi
+
+          mvn -B \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:5.6.0.6792:sonar \
+            "-Dsonar.projectKey=$SONAR_PROJECT_KEY" \
+            -Dsonar.organization=tfg-timothy-crittenden \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.scanner.skipJreProvisioning=true \
+            -Dsonar.java.binaries=target/classes \
+            -Dsonar.qualitygate.wait=true \
+            "${ARGS[@]}"
