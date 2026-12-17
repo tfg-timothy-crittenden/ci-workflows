@@ -10,6 +10,10 @@ on:
         type: string
         required: false
         default: ""
+      upload-jar:
+        type: boolean
+        required: false
+        default: false
     secrets:
       SONAR_TOKEN:
         required: true
@@ -71,3 +75,12 @@ jobs:
             -Dsonar.java.binaries=target/classes \
             -Dsonar.qualitygate.wait=true \
             "${ARGS[@]}"
+
+      - name: Upload verified JAR
+        if: inputs.upload-jar
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: verified-java-jar
+          path: target/*.jar
+          if-no-files-found: error
+          retention-days: 1
