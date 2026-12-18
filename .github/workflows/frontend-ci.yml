@@ -52,6 +52,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Set up Java for SonarScanner
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: SonarQube Cloud Scan and Quality Gate
         uses: SonarSource/sonarqube-scan-action@c4447538999e984fe7463a8068a88b784ed06988
         env:
@@ -66,6 +72,7 @@ jobs:
             -Dsonar.test.inclusions=**/*.test.*,**/*.spec.*,src/tests/**
             -Dsonar.exclusions=src/generated/**,**/*.test.*,**/*.spec.*,src/tests/**
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.scanner.skipJreProvisioning=true
             -Dsonar.qualitygate.wait=true
 
       - name: Upload verified frontend artefact
